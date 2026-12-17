@@ -1,6 +1,7 @@
 package com.Soumith_Reddy.seatbooking.config;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
@@ -48,4 +49,6 @@ public class SecurityConfig {
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
+    @Value("${app.cors.allowed-origins}")
+    private List<String> allowedOrigins;
 }
