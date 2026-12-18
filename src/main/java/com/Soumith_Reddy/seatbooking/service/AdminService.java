@@ -55,7 +55,7 @@ public class AdminService {
         List<Seat> seats = new ArrayList<>();
         for (int r = 0; r < req.getRows(); r++) {
             String rowLabel = String.valueOf((char) ('A' + r));
-            SeatType type = r < req.getPremiumRows() ? SeatType.PREMIUM : SeatType.REGULAR;
+            SeatType type = r >= req.getRows() - req.getPremiumRows() ? SeatType.PREMIUM : SeatType.REGULAR;
             for (int n = 1; n <= req.getSeatsPerRow(); n++) {
                 Seat seat = new Seat();
                 seat.setVenue(venue);
