@@ -22,7 +22,14 @@ public class AdminService {
     private final ShowRepository showRepository;
     private final ShowSeatRepository showSeatRepository;
 
+    public List<Venue> listVenues() {
+        return venueRepository.findAll();
+    }
+
     public Venue createVenue(Venue venue) {
+        if (venueRepository.existsByNameIgnoreCaseAndCityIgnoreCase(venue.getName(), venue.getCity())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This venue already exists");
+        }
         venue.setId(null);
         return venueRepository.save(venue);
     }
@@ -34,7 +41,8 @@ public class AdminService {
 
     @Transactional
     public String generateSeats(Long venueId, SeatGenerationRequest req) {
-        Venue venue = venueRepository.findById(venueId)
+        // locks the venue row, so a second request waits until the first one finishes
+        Venue venue = venueRepository.findByIdForUpdate(venueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue not found"));
 
         if (!seatRepository.findByVenueId(venueId).isEmpty()) {
@@ -60,16 +68,19 @@ public class AdminService {
         seatRepository.saveAll(seats);
         return seats.size() + " seats created for " + venue.getName();
     }
-    public List<Venue> listVenues() {
-        return venueRepository.findAll();
-    }
 
     @Transactional
     public ShowResponse createShow(ShowRequest req) {
         Event event = eventRepository.findById(req.getEventId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
-        Venue venue = venueRepository.findById(req.getVenueId())
+        Venue venue = venueRepository.findByIdForUpdate(req.getVenueId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue not found"));
+
+        if (showRepository.existsByEventIdAndVenueIdAndShowTime(
+                event.getId(), venue.getId(), req.getShowTime())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A show for this event, venue and time already exists");
+        }
 
         List<Seat> seats = seatRepository.findByVenueId(venue.getId());
         if (seats.isEmpty()) {
@@ -90,7 +101,6 @@ public class AdminService {
             ss.setShow(show);
             ss.setSeat(seat);
             ss.setStatus(SeatStatus.AVAILABLE);
-            // premium seats cost 1.5x the base price
             BigDecimal price = seat.getSeatType() == SeatType.PREMIUM
                     ? req.getBasePrice().multiply(new BigDecimal("1.5")).setScale(2, java.math.RoundingMode.HALF_UP)
                     : req.getBasePrice();
