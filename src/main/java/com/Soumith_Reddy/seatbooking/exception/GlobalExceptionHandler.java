@@ -4,10 +4,18 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    // errors we throw on purpose (409 conflict, 404 not found, 400 bad request ...)
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> handleStatus(ResponseStatusException e) {
+        String msg = e.getReason() != null ? e.getReason() : "Request failed";
+        return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", msg));
+    }
 
     // two users grabbed the same seat at the same moment
     @ExceptionHandler(OptimisticLockingFailureException.class)
