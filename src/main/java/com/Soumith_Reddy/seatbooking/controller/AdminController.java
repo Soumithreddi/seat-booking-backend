@@ -54,4 +54,13 @@ public class AdminController {
         adminService.deleteShow(id);
         return ResponseEntity.noContent().build();
     }
+    @PutMapping("/events/{id}")
+    public Event updateEvent(@PathVariable Long id, @RequestBody Event event) {
+        return adminService.updateEvent(id, event);
+    }
+
+    @PutMapping("/shows/{id}")
+    public ShowSummary updateShow(@PathVariable Long id, @Valid @RequestBody ShowUpdateRequest req) {
+        return adminService.updateShow(id, req);
+    }
 }

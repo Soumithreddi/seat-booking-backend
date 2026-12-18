@@ -8,6 +8,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -148,5 +150,49 @@ public class AdminService {
 
         return new ShowResponse(show.getId(), event.getTitle(), venue.getName(),
                 show.getShowTime(), show.getBasePrice(), showSeats.size());
+    }
+    @Transactional
+    public Event updateEvent(Long id, Event in) {
+        Event event = eventRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+        event.setTitle(in.getTitle());
+        event.setDescription(in.getDescription());
+        event.setCategory(in.getCategory());
+        event.setDurationMins(in.getDurationMins());
+        event.setPosterUrl(in.getPosterUrl());
+        return eventRepository.save(event);
+    }
+
+    @Transactional
+    public ShowSummary updateShow(Long id, ShowUpdateRequest req) {
+        Show show = showRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found"));
+
+        if (req.getShowTime().isBefore(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Show time must be in the future");
+        }
+        boolean timeChanged = !req.getShowTime().equals(show.getShowTime());
+        if (timeChanged && showRepository.existsByEventIdAndVenueIdAndShowTime(
+                show.getEvent().getId(), show.getVenue().getId(), req.getShowTime())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A show for this event, venue and time already exists");
+        }
+
+        show.setShowTime(req.getShowTime());
+        show.setBasePrice(req.getBasePrice());
+        showRepository.save(show);
+
+        // new price applies to seats that are still open; held and booked seats keep their price
+        for (ShowSeat ss : showSeatRepository.findByShowId(id)) {
+            if (ss.getStatus() == SeatStatus.AVAILABLE) {
+                BigDecimal price = ss.getSeat().getSeatType() == SeatType.PREMIUM
+                        ? req.getBasePrice().multiply(new BigDecimal("1.5")).setScale(2, RoundingMode.HALF_UP)
+                        : req.getBasePrice();
+                ss.setPrice(price);
+            }
+        }
+        return new ShowSummary(show.getId(), show.getEvent().getId(), show.getEvent().getTitle(),
+                show.getVenue().getName(), show.getVenue().getCity(),
+                show.getShowTime(), show.getBasePrice());
     }
 }
