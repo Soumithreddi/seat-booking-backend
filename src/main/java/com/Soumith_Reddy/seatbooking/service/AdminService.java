@@ -11,6 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -21,9 +22,20 @@ public class AdminService {
     private final EventRepository eventRepository;
     private final ShowRepository showRepository;
     private final ShowSeatRepository showSeatRepository;
+    private final BookingRepository bookingRepository;
 
     public List<Venue> listVenues() {
         return venueRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ShowSummary> listAllShows() {
+        return showRepository.findAll().stream()
+                .sorted(Comparator.comparing(Show::getShowTime))
+                .map(s -> new ShowSummary(s.getId(), s.getEvent().getId(), s.getEvent().getTitle(),
+                        s.getVenue().getName(), s.getVenue().getCity(),
+                        s.getShowTime(), s.getBasePrice()))
+                .toList();
     }
 
     public Venue createVenue(Venue venue) {
@@ -40,8 +52,33 @@ public class AdminService {
     }
 
     @Transactional
+    public void deleteEvent(Long id) {
+        if (!eventRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found");
+        }
+        if (showRepository.existsByEventId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This event still has shows. Delete its shows first.");
+        }
+        eventRepository.deleteById(id);
+    }
+
+    @Transactional
+    public void deleteShow(Long id) {
+        if (!showRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Show not found");
+        }
+        if (bookingRepository.existsByShowId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "This show has bookings and cannot be deleted.");
+        }
+        showSeatRepository.deleteByShowId(id);
+        showSeatRepository.flush();
+        showRepository.deleteById(id);
+    }
+
+    @Transactional
     public String generateSeats(Long venueId, SeatGenerationRequest req) {
-        // locks the venue row, so a second request waits until the first one finishes
         Venue venue = venueRepository.findByIdForUpdate(venueId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venue not found"));
 

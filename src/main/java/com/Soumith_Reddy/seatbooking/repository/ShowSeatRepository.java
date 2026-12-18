@@ -10,4 +10,5 @@ public interface ShowSeatRepository extends JpaRepository<ShowSeat, Long> {
     List<ShowSeat> findByShowId(Long showId);
     List<ShowSeat> findByStatusAndLockedUntilBefore(SeatStatus status, LocalDateTime time);
     List<ShowSeat> findByShowIdAndStatusAndLockedByUserId(Long showId, SeatStatus status, Long lockedByUserId);
+    void deleteByShowId(Long showId);
 }

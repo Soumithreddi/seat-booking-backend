@@ -38,4 +38,20 @@ public class AdminController {
     public List<Venue> listVenues() {
         return adminService.listVenues();
     }
+    @GetMapping("/shows")
+    public List<ShowSummary> listAllShows() {
+        return adminService.listAllShows();
+    }
+
+    @DeleteMapping("/events/{id}")
+    public ResponseEntity<Void> deleteEvent(@PathVariable Long id) {
+        adminService.deleteEvent(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/shows/{id}")
+    public ResponseEntity<Void> deleteShow(@PathVariable Long id) {
+        adminService.deleteShow(id);
+        return ResponseEntity.noContent().build();
+    }
 }
